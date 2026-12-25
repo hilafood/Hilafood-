@@ -10,7 +10,14 @@ const CATALOG = {
   growth: { title: "بخش تکامل کودک", price: 149000, days: 30, grants: ["growth_full"] },
   chef: { title: "دستیار هوشمند آشپز", price: 199000, days: 30, grants: ["chef"] },
   menuchin: { title: "منوچین", price: 149000, days: 30, grants: ["menuchin"] },
-  meal_plan: { title: "برنامه غذا", price: 149000, days: 30, grants: ["meal_plan"] }
+  meal_plan: { title: "برنامه غذا", price: 149000, days: 30, grants: ["meal_plan"] },
+  allergy: { title: "شروع غذای کمکی و معرفی آلرژن‌ها", price: 110880, days: 30, grants: ["allergy"] },
+  blw: { title: "تغذیه به روش BLW", price: 99680, days: 30, grants: ["blw"] },
+  picky_eater: { title: "راهکارهای علمی رفع بدغذایی کودک", price: 77280, days: 30, grants: ["picky_eater"] },
+  menu: { title: "منوی غذای کمکی کودک", price: 133280, days: 30, grants: ["menu"] },
+  asqbook: { title: "برنامه یک‌ماهه بازی و تکامل کودک", price: 149000, days: 30, grants: ["asqbook"] },
+  sawiq_pack: { title: "بسته طب ایرانی: سویق کودک", price: 66080, days: 30, grants: ["sawiq_pack"] },
+  iranian_weight: { title: "رژیم غذایی ۷ روزه افزایش وزن کودک", price: 99680, days: 30, grants: ["iranian_weight"] }
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: {
@@ -67,12 +74,13 @@ async function submit(request, env) {
     return json({ error: "رسید باید تصویر JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد." }, 400);
   if (payer.length < 2 || phone.length < 8)
     return json({ error: "نام و نام خانوادگی و شماره تماس الزامی است." }, 400);
-  const chosen = planId ? [planId] : Array.isArray(selected) ? [...new Set(selected.map(x => String(x?.id || x)).slice(0, 5))] : [];
+  const chosen = planId ? [planId] : Array.isArray(selected) ? [...new Set(selected.map(x => String(x?.id || x)).slice(0, 10))] : [];
   if (!chosen.length || chosen.some(id => !CATALOG[id])) return json({ error: "بسته انتخاب‌شده معتبر نیست." }, 400);
   if (chosen.length > 1 && chosen.some(id => ["monthly","quarterly","six_months","yearly"].includes(id)))
     return json({ error: "اشتراک کامل را جداگانه ثبت کنید." }, 400);
   const items = chosen.map(id => ({ id, ...CATALOG[id] }));
-  const amount = items.reduce((sum, item) => sum + item.price, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.price, 0);
+  const amount = items.length >= 2 ? subtotal - Math.round(subtotal * 0.2) : subtotal;
   const id = crypto.randomUUID();
   const accessKey = hex(crypto.getRandomValues(new Uint8Array(32)));
   const accessHash = await hash(accessKey);
