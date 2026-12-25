@@ -88,7 +88,7 @@ async function submit(request, env) {
     .bind(phone, new Date(Date.now() - 60000).toISOString()).first();
   if (recent) return json({ error: "یک درخواست با همین شماره در حال بررسی است؛ کمی بعد دوباره تلاش کنید." }, 429);
   const now = new Date().toISOString();
-  const meta = items.map(x => ({ id: x.id, title: x.title, price: x.price, days: x.days, grants: x.grants }));
+  const meta = items.map(x => ({ id: x.id, title: x.title, price: x.price, days: x.days, accessType: x.accessType || "timed", grants: x.grants }));
   await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at) VALUES (?,?,?,?,?,?,'pending',?,?)")
     .bind(id, payer, phone, tracking, JSON.stringify(meta), amount, accessHash, now).run();
   const message = [
