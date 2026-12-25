@@ -12,12 +12,11 @@ const CATALOG = {
   menuchin: { title: "منوچین", price: 149000, days: 30, grants: ["menuchin"] },
   meal_plan: { title: "برنامه غذا", price: 149000, days: 30, grants: ["meal_plan"] }
 };
-const ORIGIN = "https://hilafood.github.io";
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    "access-control-allow-origin": ORIGIN,
+    "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "content-type, x-admin-secret",
     "vary": "Origin"
@@ -66,8 +65,8 @@ async function submit(request, env) {
   try { selected = JSON.parse(String(form.get("items") || "[]")); } catch {}
   if (!file || typeof file.arrayBuffer !== "function" || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024)
     return json({ error: "رسید باید تصویر JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد." }, 400);
-  if (payer.length < 2 || phone.length < 8 || tracking.length < 3)
-    return json({ error: "نام و نام خانوادگی، شماره تماس و شماره پیگیری الزامی است." }, 400);
+  if (payer.length < 2 || phone.length < 8)
+    return json({ error: "نام و نام خانوادگی و شماره تماس الزامی است." }, 400);
   const chosen = planId ? [planId] : Array.isArray(selected) ? [...new Set(selected.map(x => String(x?.id || x)).slice(0, 5))] : [];
   if (!chosen.length || chosen.some(id => !CATALOG[id])) return json({ error: "بسته انتخاب‌شده معتبر نیست." }, 400);
   if (chosen.length > 1 && chosen.some(id => ["monthly","quarterly","six_months","yearly"].includes(id)))
@@ -89,7 +88,7 @@ async function submit(request, env) {
     `شناسه: ${id}`,
     `نام پرداخت‌کننده: ${esc(payer)}`,
     `شماره تماس: ${esc(phone)}`,
-    `شماره پیگیری: ${esc(tracking)}`,
+    tracking ? `شماره پیگیری: ${esc(tracking)}` : "شماره پیگیری: ثبت نشده",
     `بسته: ${meta.map(x => esc(x.title)).join("، ")}`,
     `مبلغ: ${amount.toLocaleString("fa-IR")} تومان`,
     "وضعیت: در انتظار بررسی و تأیید مدیر"
@@ -142,9 +141,8 @@ async function adminPost(request, env) {
 }
 export async function onRequest({ request, env }) {
   const origin = request.headers.get("Origin") || "";
-  if (origin && origin !== ORIGIN) return json({ error: "مبدأ درخواست مجاز نیست." }, 403);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
-    "access-control-allow-origin": ORIGIN, "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "content-type, x-admin-secret", "access-control-max-age": "86400", "vary": "Origin"
   }});
   if (!env.DB) return json({ error: "پایگاه داده هیلافود در دسترس نیست." }, 503);
