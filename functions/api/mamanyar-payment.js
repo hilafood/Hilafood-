@@ -3,14 +3,14 @@ const OFFERS = {
   quarterly: { title: "اشتراک سه‌ماهه مامان‌یار", amount: 799000, days: 90 },
   six_months: { title: "اشتراک شش‌ماهه مامان‌یار", amount: 1399000, days: 180 },
   yearly: { title: "اشتراک یک‌ساله مامان‌یار", amount: 2499000, days: 365 },
-  food_6_7: { title: "بسته غذایی ۶ تا ۷ ماه", amount: 99000, days: 30 },
-  food_8_9: { title: "بسته غذایی ۸ تا ۹ ماه", amount: 99000, days: 30 },
-  food_10_11: { title: "بسته غذایی ۱۰ تا ۱۱ ماه", amount: 99000, days: 30 },
-  food_12_plus: { title: "بسته غذایی ۱۲ ماه به بالا", amount: 99000, days: 30 },
-  growth: { title: "برنامه رشد", amount: 149000, days: 30 },
-  chef: { title: "دستورهای آشپزی", amount: 199000, days: 30 },
+  'foodpack_6-7': { title: "بسته غذایی ۶ تا ۷ ماه", amount: 99000, days: 30 },
+  'foodpack_8-9': { title: "بسته غذایی ۸ تا ۹ ماه", amount: 99000, days: 30 },
+  'foodpack_10-11': { title: "بسته غذایی ۱۰ تا ۱۱ ماه", amount: 99000, days: 30 },
+  'foodpack_12+': { title: "بسته غذایی ۱۲ ماه به بالا", amount: 99000, days: 30 },
+  growth: { title: "بخش تکامل کودک", amount: 149000, days: 30 },
+  chef: { title: "دستیار هوشمند آشپز", amount: 199000, days: 30 },
   menuchin: { title: "منوچین", amount: 149000, days: 30 },
-  meal_plan: { title: "برنامه غذایی", amount: 149000, days: 30 }
+  meal_plan: { title: "برنامه غذا", amount: 149000, days: 30 }
 };
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
