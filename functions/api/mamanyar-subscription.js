@@ -3,21 +3,21 @@ const CATALOG = {
   quarterly: { title: "اشتراک کامل سه‌ماهه", price: 799000, days: 90, grants: ["kitchen_full","quarterly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
   six_months: { title: "اشتراک کامل شش‌ماهه", price: 1399000, days: 180, grants: ["kitchen_full","six_months","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
   yearly: { title: "اشتراک کامل یک‌ساله", price: 2499000, days: 365, grants: ["kitchen_full","yearly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
-  "foodpack_6-7": { title: "بسته غذایی ۶ تا ۷ ماهگی · ۳۱ دستور", price: 100000, days: 30, grants: ["foodpack_6-7"] },
-  "foodpack_8-9": { title: "بسته غذایی ۸ تا ۹ ماهگی · ۶۷ دستور", price: 220000, days: 30, grants: ["foodpack_8-9"] },
-  "foodpack_10-11": { title: "بسته غذایی ۱۰ تا ۱۱ ماهگی · ۸۱ دستور", price: 260000, days: 30, grants: ["foodpack_10-11"] },
-  "foodpack_12+": { title: "بسته غذایی ۱۲ ماه به بالا · ۳۱ دستور", price: 100000, days: 30, grants: ["foodpack_12+"] },
+  "foodpack_6-7": { title: "بسته غذایی ۶ تا ۷ ماهگی · ۳۱ دستور", price: 100000, days: null, accessType: "permanent", grants: ["foodpack_6-7"] },
+  "foodpack_8-9": { title: "بسته غذایی ۸ تا ۹ ماهگی · ۶۷ دستور", price: 220000, days: null, accessType: "permanent", grants: ["foodpack_8-9"] },
+  "foodpack_10-11": { title: "بسته غذایی ۱۰ تا ۱۱ ماهگی · ۸۱ دستور", price: 260000, days: null, accessType: "permanent", grants: ["foodpack_10-11"] },
+  "foodpack_12+": { title: "بسته غذایی ۱۲ ماه به بالا · ۳۱ دستور", price: 100000, days: null, accessType: "permanent", grants: ["foodpack_12+"] },
   growth: { title: "بسته ۳۰ روزه تکامل کودک", price: 315000, days: 30, grants: ["growth_full"] },
   chef: { title: "دستیار هوشمند آشپز", price: 199000, days: 30, grants: ["chef"] },
   menuchin: { title: "منوچین", price: 149000, days: 30, grants: ["menuchin"] },
   meal_plan: { title: "برنامه غذا", price: 149000, days: 30, grants: ["meal_plan"] },
-  allergy: { title: "شروع غذای کمکی و معرفی آلرژن‌ها", price: 110880, days: 30, grants: ["allergy"] },
-  blw: { title: "تغذیه به روش BLW", price: 299000, days: 30, grants: ["blw"] },
-  picky_eater: { title: "راهکارهای علمی رفع بدغذایی کودک", price: 77280, days: 30, grants: ["picky_eater"] },
-  menu: { title: "منوی غذای کمکی کودک", price: 133280, days: 30, grants: ["menu"] },
+  allergy: { title: "شروع غذای کمکی و معرفی آلرژن‌ها", price: 110880, days: null, accessType: "permanent", grants: ["allergy"] },
+  blw: { title: "تغذیه به روش BLW", price: 299000, days: null, accessType: "permanent", grants: ["blw"] },
+  picky_eater: { title: "راهکارهای علمی رفع بدغذایی کودک", price: 77280, days: null, accessType: "permanent", grants: ["picky_eater"] },
+  menu: { title: "منوی غذای کمکی کودک", price: 133280, days: null, accessType: "permanent", grants: ["menu"] },
   asqbook: { title: "برنامه یک‌ماهه بازی و تکامل کودک", price: 315000, days: 30, grants: ["asqbook"] },
-  sawiq_pack: { title: "بسته طب ایرانی: سویق کودک", price: 66080, days: 30, grants: ["sawiq_pack"] },
-  iranian_weight: { title: "رژیم غذایی ۷ روزه افزایش وزن کودک", price: 299000, days: 30, grants: ["iranian_weight"] }
+  sawiq_pack: { title: "بسته طب ایرانی: سویق کودک", price: 66080, days: null, accessType: "permanent", grants: ["sawiq_pack"] },
+  iranian_weight: { title: "رژیم غذایی ۷ روزه افزایش وزن کودک", price: 299000, days: null, accessType: "permanent", grants: ["iranian_weight"] }
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: {
@@ -139,9 +139,12 @@ async function adminPost(request, env) {
     const statements = [];
     for (const item of items) for (const grant of item.grants || []) {
       const starts = now;
-      const expires = new Date(starts.getTime() + Number(item.days || 30) * 86400000);
+      // خریدهای مستقلِ آموزشی و بسته‌های غذایی دائمی‌اند؛ اشتراک‌ها و خدمات زمان‌دار تاریخ انقضا دارند.
+      const expiresAt = item.accessType === "permanent"
+        ? "9999-12-31T23:59:59.999Z"
+        : new Date(starts.getTime() + Number(item.days || 30) * 86400000).toISOString();
       statements.push(env.DB.prepare("INSERT OR IGNORE INTO mamanyar_entitlements (request_id,entitlement_id,starts_at,expires_at) VALUES (?,?,?,?)")
-        .bind(id, grant, starts.toISOString(), expires.toISOString()));
+        .bind(id, grant, starts.toISOString(), expiresAt));
     }
     if (statements.length) await env.DB.batch(statements);
   }
