@@ -1,5 +1,5 @@
 import express from "express";
-import Database from "better-sqlite3";
+import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 
 const app = express();
@@ -26,13 +26,18 @@ app.use((req, res, next) => {
   next();
 });
 
-const dbPath = process.env.DB_PATH || "/var/data/mamanyar.sqlite";
-const db = new Database(dbPath);
-db.pragma("journal_mode = WAL");
-db.exec(`CREATE TABLE IF NOT EXISTS mamanyar_eitaa_welcome (
-  user_id TEXT PRIMARY KEY,
-  welcomed_at TEXT NOT NULL
-)`);
+const sql = () => {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not configured");
+  return neon(process.env.DATABASE_URL);
+};
+let tableReady;
+async function ensureTable() {
+  if (!tableReady) tableReady = sql()`CREATE TABLE IF NOT EXISTS mamanyar_eitaa_welcome (
+    user_id TEXT PRIMARY KEY,
+    welcomed_at TIMESTAMPTZ NOT NULL
+  )`;
+  return tableReady;
+}
 
 const hex = bytes => Buffer.from(bytes).toString("hex");
 function safeEqualHex(a, b) {
@@ -87,20 +92,23 @@ app.post("/api/eitaa-auth", async (req, res) => {
     const verified = verifyInitData(req.body?.initData, token);
     if (!verified) return res.status(401).json({ ok: false, error: "اطلاعات ورود ایتا معتبر نیست یا زمان آن گذشته است." });
     if (!verified.user?.id) return res.status(401).json({ ok: false, error: "شناسه کاربر ایتا دریافت نشد." });
-    const existing = db.prepare("SELECT user_id FROM mamanyar_eitaa_welcome WHERE user_id = ?").get(verified.user.id);
+    await ensureTable();
+    const db = sql();
+    const existingRows = await db`SELECT user_id FROM mamanyar_eitaa_welcome WHERE user_id = ${verified.user.id} LIMIT 1`;
+    const existing = existingRows.length > 0;
     let welcomeSent = false;
     if (req.body?.sendWelcome === true && !existing) {
       if (req.body?.writeAccessGranted !== true) return res.status(403).json({ ok: false, error: "مجوز ارسال پیام ایتا تأیید نشده است." });
       const base = `https://eitaayar.ir/api/${encodeURIComponent(token)}`;
       const form = new FormData();
       form.set("chat_id", verified.user.id);
-      form.set("text", "سلام و خوش آمدید به مامان‌یار 🌷\\nاز همراهی شما سپاسگزاریم. امیدواریم این برنامک در مسیر مراقبت و رشد کودک همراه مطمئنی برای شما باشد.");
+      form.set("text", "سلام و خوش آمدید به مامان‌یار 🌷\nاز همراهی شما سپاسگزاریم. امیدواریم این برنامک در مسیر مراقبت و رشد کودک همراه مطمئنی برای شما باشد.");
       const response = await fetch(base + "/sendMessage", { method: "POST", body: form });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) {
         return res.json({ ok: true, authenticated: true, user: verified.user, authDate: verified.auth_date, welcomeNeeded: true, welcomeSent: false });
       }
-      db.prepare("INSERT OR IGNORE INTO mamanyar_eitaa_welcome (user_id, welcomed_at) VALUES (?, ?)").run(verified.user.id, new Date().toISOString());
+      await db`INSERT INTO mamanyar_eitaa_welcome (user_id, welcomed_at) VALUES (${verified.user.id}, NOW()) ON CONFLICT (user_id) DO NOTHING`;
       welcomeSent = true;
     }
     return res.json({ ok: true, authenticated: true, user: verified.user, authDate: verified.auth_date, welcomeNeeded: !existing && !welcomeSent, welcomeSent });
