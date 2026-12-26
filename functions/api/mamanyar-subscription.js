@@ -31,14 +31,54 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 const hex = bytes => [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
 const hash = async value => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+const encoder = new TextEncoder();
+function toBase64(bytes) { let binary = ""; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary); }
+function fromBase64(value) { const binary = atob(value); return Uint8Array.from(binary, c => c.charCodeAt(0)); }
+async function derivePiiKey(env) {
+  if (!env.EITAA_TOKEN) throw new Error("کلید رمزگذاری اطلاعات پرداخت تنظیم نشده است.");
+  const master = await crypto.subtle.importKey("raw", encoder.encode(env.EITAA_TOKEN), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: encoder.encode("mamanyar-pii-v1"), info: encoder.encode("payment-personal-data") },
+    master, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+async function encryptPii(value, env) {
+  const key = await derivePiiKey(env), iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(String(value || ""))));
+  const combined = new Uint8Array(iv.length + cipher.length); combined.set(iv); combined.set(cipher, iv.length);
+  return "v1." + toBase64(combined);
+}
+async function decryptPii(value, env) {
+  if (!value || !String(value).startsWith("v1.")) return value || "";
+  const packed = fromBase64(String(value).slice(3)), iv = packed.slice(0, 12), cipher = packed.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await derivePiiKey(env), cipher);
+  return new TextDecoder().decode(plain);
+}
+async function phoneLookup(phone, env) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(env.EITAA_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(phone)));
+}
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 async function ensureTables(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS mamanyar_payment_requests (
     id TEXT PRIMARY KEY, payer_name TEXT NOT NULL, phone TEXT NOT NULL,
     tracking_number TEXT NOT NULL, items_json TEXT NOT NULL, amount INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending', access_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL, reviewed_at TEXT
+    created_at TEXT NOT NULL, reviewed_at TEXT,
+    phone_lookup TEXT, privacy_consent_at TEXT
   )`).run();
+  try { await db.prepare("ALTER TABLE mamanyar_payment_requests ADD COLUMN phone_lookup TEXT").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE mamanyar_payment_requests ADD COLUMN privacy_consent_at TEXT").run(); } catch (_) {}
+  if (env && env.EITAA_TOKEN) {
+    const legacy = await db.prepare("SELECT id,payer_name,phone,tracking_number FROM mamanyar_payment_requests WHERE payer_name NOT LIKE 'v1.%' OR phone NOT LIKE 'v1.%' OR tracking_number NOT LIKE 'v1.%' LIMIT 100").all();
+    for (const row of legacy.results || []) {
+      const [payerEnc, phoneEnc, trackingEnc, lookup] = await Promise.all([
+        encryptPii(row.payer_name, env), encryptPii(row.phone, env), encryptPii(row.tracking_number, env), phoneLookup(row.phone, env)
+      ]);
+      await db.prepare("UPDATE mamanyar_payment_requests SET payer_name=?,phone=?,tracking_number=?,phone_lookup=? WHERE id=?")
+        .bind(payerEnc, phoneEnc, trackingEnc, lookup, row.id).run();
+    }
+  }
   await db.prepare(`CREATE TABLE IF NOT EXISTS mamanyar_entitlements (
     id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL,
     entitlement_id TEXT NOT NULL, starts_at TEXT NOT NULL, expires_at TEXT NOT NULL,
@@ -67,6 +107,9 @@ async function submit(request, env) {
   const payer = String(form.get("payer_name") || "").trim().slice(0, 100);
   const phone = String(form.get("phone") || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const tracking = String(form.get("tracking_number") || "").trim().slice(0, 80);
+  const consent = String(form.get("privacy_consent") || "") === "true";
+  if (!consent) return json({ error: "رضایت ارسال اطلاعات برای بررسی پرداخت ثبت نشده است." }, 400);
+  if (!env.EITAA_TOKEN) return json({ error: "تنظیمات امن سرور پرداخت کامل نیست." }, 503);
   const planId = String(form.get("plan_id") || "").trim();
   let selected = [];
   try { selected = JSON.parse(String(form.get("items") || "[]")); } catch {}
@@ -84,13 +127,17 @@ async function submit(request, env) {
   const id = crypto.randomUUID();
   const accessKey = hex(crypto.getRandomValues(new Uint8Array(32)));
   const accessHash = await hash(accessKey);
-  const recent = await env.DB.prepare("SELECT id FROM mamanyar_payment_requests WHERE phone = ? AND status = 'pending' AND created_at > ? LIMIT 1")
-    .bind(phone, new Date(Date.now() - 60000).toISOString()).first();
+  const lookup = await phoneLookup(phone, env);
+  const recent = await env.DB.prepare("SELECT id FROM mamanyar_payment_requests WHERE phone_lookup = ? AND status = 'pending' AND created_at > ? LIMIT 1")
+    .bind(lookup, new Date(Date.now() - 60000).toISOString()).first();
   if (recent) return json({ error: "یک درخواست با همین شماره در حال بررسی است؛ کمی بعد دوباره تلاش کنید." }, 429);
   const now = new Date().toISOString();
   const meta = items.map(x => ({ id: x.id, title: x.title, price: x.price, days: x.days, accessType: x.accessType || "timed", grants: x.grants }));
-  await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at) VALUES (?,?,?,?,?,?,'pending',?,?)")
-    .bind(id, payer, phone, tracking, JSON.stringify(meta), amount, accessHash, now).run();
+  const [payerEnc, phoneEnc, trackingEnc] = await Promise.all([
+    encryptPii(payer, env), encryptPii(phone, env), encryptPii(tracking, env)
+  ]);
+  await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at,phone_lookup,privacy_consent_at) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?)")
+    .bind(id, payerEnc, phoneEnc, trackingEnc, JSON.stringify(meta), amount, accessHash, now, lookup, now).run();
   const message = [
     "🧾 درخواست پرداخت جدید مامان‌یار",
     `شناسه: ${id}`,
@@ -120,7 +167,14 @@ async function getStatus(url, env) {
 async function adminGet(request, env) {
   if (!isAdmin(request, env)) return json({ error: "رمز مدیریت معتبر نیست." }, 401);
   const result = await env.DB.prepare("SELECT id,payer_name,phone,tracking_number,items_json,amount,status,created_at FROM mamanyar_payment_requests ORDER BY created_at DESC LIMIT 100").all();
-  return json({ requests: (result.results || []).map(row => ({ ...row, items: JSON.parse(row.items_json || "[]") })) });
+  const requests = await Promise.all((result.results || []).map(async row => ({
+    ...row,
+    payer_name: await decryptPii(row.payer_name, env),
+    phone: await decryptPii(row.phone, env),
+    tracking_number: await decryptPii(row.tracking_number, env),
+    items: JSON.parse(row.items_json || "[]")
+  })));
+  return json({ requests });
 }
 async function adminPost(request, env) {
   if (!isAdmin(request, env)) return json({ error: "رمز مدیریت معتبر نیست." }, 401);
@@ -158,7 +212,7 @@ export async function onRequest({ request, env }) {
   }});
   if (!env.DB) return json({ error: "پایگاه داده هیلافود در دسترس نیست." }, 503);
   try {
-    await ensureTables(env.DB);
+    await ensureTables(env.DB, env);
     const url = new URL(request.url);
     if (request.method === "POST" && request.headers.get("content-type")?.includes("multipart/form-data")) return submit(request, env);
     if (request.method === "GET" && url.searchParams.has("key")) return getStatus(url, env);
