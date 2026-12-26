@@ -7,7 +7,7 @@ const CATALOG = {
   "foodpack_8-9": { title: "بسته غذایی ۸ تا ۹ ماهگی · ۶۷ دستور", price: 220000, days: null, accessType: "permanent", grants: ["foodpack_8-9"] },
   "foodpack_10-11": { title: "بسته غذایی ۱۰ تا ۱۱ ماهگی · ۸۱ دستور", price: 260000, days: null, accessType: "permanent", grants: ["foodpack_10-11"] },
   "foodpack_12+": { title: "بسته غذایی ۱۲ ماه به بالا · ۳۱ دستور", price: 100000, days: null, accessType: "permanent", grants: ["foodpack_12+"] },
-  growth: { title: "بسته ۳۰ روزه تکامل کودک", price: 315000, days: 30, grants: ["growth_full"] },
+  growth: { title: "اشتراک یک‌ماهه بازی‌ها و فعالیت‌های تکاملی کودک", price: 250000, days: 30, grants: ["growth_full"] },
   chef: { title: "دستیار هوشمند آشپز", price: 199000, days: 30, grants: ["chef"] },
   menuchin: { title: "منوچین", price: 149000, days: 30, grants: ["menuchin"] },
   meal_plan: { title: "برنامه غذا", price: 149000, days: 30, grants: ["meal_plan"] },
@@ -15,7 +15,7 @@ const CATALOG = {
   blw: { title: "تغذیه به روش BLW", price: 299000, days: null, accessType: "permanent", grants: ["blw"] },
   picky_eater: { title: "راهکارهای علمی رفع بدغذایی کودک", price: 77280, days: null, accessType: "permanent", grants: ["picky_eater"] },
   menu: { title: "منوی غذای کمکی کودک", price: 133280, days: null, accessType: "permanent", grants: ["menu"] },
-  asqbook: { title: "برنامه یک‌ماهه بازی و تکامل کودک", price: 315000, days: 30, grants: ["asqbook"] },
+  asqbook: { title: "اشتراک یک‌ماهه بازی‌ها و فعالیت‌های تکاملی کودک", price: 250000, days: 30, grants: ["asqbook"] },
   sawiq_pack: { title: "بسته طب ایرانی: سویق کودک", price: 66080, days: null, accessType: "permanent", grants: ["sawiq_pack"] },
   iranian_weight: { title: "رژیم غذایی ۷ روزه افزایش وزن کودک", price: 299000, days: null, accessType: "permanent", grants: ["iranian_weight"] }
 };
