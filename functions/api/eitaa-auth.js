@@ -25,6 +25,7 @@ async function hmac(keyBytes, message) {
 
 function safeEqualHex(a, b) {
   if (!/^[a-f0-9]{64}$/i.test(a) || !/^[a-f0-9]{64}$/i.test(b)) return false;
+  a = a.toLowerCase(); b = b.toLowerCase();
   let diff = 0;
   for (let i = 0; i < 64; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
@@ -48,7 +49,7 @@ async function verifyInitData(raw, botToken) {
 
   values.delete("hash");
   const checkString = [...values.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => key + "=" + value)
     .join("\n");
 
