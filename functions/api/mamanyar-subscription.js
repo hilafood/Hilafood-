@@ -1,8 +1,8 @@
 const CATALOG = {
-  monthly: { title: "اشتراک کامل یک‌ماهه", price: 299000, days: 30, grants: ["kitchen_full","monthly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
-  quarterly: { title: "اشتراک کامل سه‌ماهه", price: 799000, days: 90, grants: ["kitchen_full","quarterly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
-  six_months: { title: "اشتراک کامل شش‌ماهه", price: 1399000, days: 180, grants: ["kitchen_full","six_months","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
-  yearly: { title: "اشتراک کامل یک‌ساله", price: 2499000, days: 365, grants: ["kitchen_full","yearly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
+  monthly: { title: "اشتراک کامل یک‌ماهه", price: 399000, days: 30, grants: ["kitchen_full","monthly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
+  quarterly: { title: "اشتراک کامل سه‌ماهه", price: 1066000, days: 90, grants: ["kitchen_full","quarterly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
+  six_months: { title: "اشتراک کامل شش‌ماهه", price: 1867000, days: 180, grants: ["kitchen_full","six_months","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
+  yearly: { title: "اشتراک کامل یک‌ساله", price: 3335000, days: 365, grants: ["kitchen_full","yearly","growth_full","chef","menuchin","meal_plan","foodpack_6-7","foodpack_8-9","foodpack_10-11","foodpack_12+"] },
   "foodpack_6-7": { title: "بسته غذایی ۶ تا ۷ ماهگی · ۳۱ دستور", price: 100000, days: null, accessType: "permanent", grants: ["foodpack_6-7"] },
   "foodpack_8-9": { title: "بسته غذایی ۸ تا ۹ ماهگی · ۶۷ دستور", price: 220000, days: null, accessType: "permanent", grants: ["foodpack_8-9"] },
   "foodpack_10-11": { title: "بسته غذایی ۱۰ تا ۱۱ ماهگی · ۸۱ دستور", price: 260000, days: null, accessType: "permanent", grants: ["foodpack_10-11"] },
