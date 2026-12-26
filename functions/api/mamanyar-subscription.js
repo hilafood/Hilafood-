@@ -59,7 +59,7 @@ async function phoneLookup(phone, env) {
   return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(phone)));
 }
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-async async function ensureTables(db, env) {
+async function ensureTables(db, env) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS mamanyar_payment_requests (
     id TEXT PRIMARY KEY, payer_name TEXT NOT NULL, phone TEXT NOT NULL,
     tracking_number TEXT NOT NULL, items_json TEXT NOT NULL, amount INTEGER NOT NULL,
