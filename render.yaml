@@ -2,17 +2,15 @@ services:
   - type: web
     name: mamanyar-auth-api
     runtime: node
-    plan: starter
+    plan: free
     rootDir: server
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
-    disk:
-      name: mamanyar-auth-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 22
       - key: EITAA_TOKEN
+        sync: false
+      - key: DATABASE_URL
         sync: false
