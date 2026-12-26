@@ -13,6 +13,7 @@ const json = (data, status = 200, origin = "") => new Response(JSON.stringify(da
 
 const ALLOWED_ORIGINS = new Set([
   "https://mamanyar.pages.dev",
+  "https://hilafood.github.io",
   "https://hilafood.pages.dev",
   "https://hilamam.ir",
   "https://www.hilamam.ir",
