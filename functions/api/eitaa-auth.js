@@ -13,7 +13,10 @@ const json = (data, status = 200, origin = "") => new Response(JSON.stringify(da
 
 const ALLOWED_ORIGINS = new Set([
   "https://mamanyar.pages.dev",
-  "https://hilafood.pages.dev"
+  "https://hilafood.pages.dev",
+  "https://hilamam.ir",
+  "https://www.hilamam.ir",
+  "https://mamanyar.hilamam.ir"
 ]);
 
 const hex = bytes => [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
