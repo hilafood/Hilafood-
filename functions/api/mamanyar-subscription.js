@@ -105,7 +105,6 @@ async function submit(request, env) {
   const form = await request.formData();
   const file = form.get("receipt");
   const payer = String(form.get("payer_name") || "").trim().slice(0, 100);
-  const phone = String(form.get("phone") || "").replace(/[^0-9+]/g, "").slice(0, 20);
   const tracking = String(form.get("tracking_number") || "").trim().slice(0, 80);
   const consent = String(form.get("privacy_consent") || "") === "true";
   if (!consent) return json({ error: "رضایت ارسال اطلاعات برای بررسی پرداخت ثبت نشده است." }, 400);
@@ -115,8 +114,8 @@ async function submit(request, env) {
   try { selected = JSON.parse(String(form.get("items") || "[]")); } catch {}
   if (!file || typeof file.arrayBuffer !== "function" || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024)
     return json({ error: "رسید باید تصویر JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد." }, 400);
-  if (payer.length < 2 || phone.length < 8)
-    return json({ error: "نام و نام خانوادگی و شماره تماس الزامی است." }, 400);
+  if (payer.length < 2)
+    return json({ error: "نام پرداخت‌کننده را وارد کنید." }, 400);
   const chosen = planId ? [planId] : Array.isArray(selected) ? [...new Set(selected.map(x => String(x?.id || x)).slice(0, 10))] : [];
   if (!chosen.length || chosen.some(id => !CATALOG[id])) return json({ error: "بسته انتخاب‌شده معتبر نیست." }, 400);
   if (chosen.length > 1 && chosen.some(id => ["monthly","quarterly","six_months","yearly"].includes(id)))
@@ -127,14 +126,11 @@ async function submit(request, env) {
   const id = crypto.randomUUID();
   const accessKey = hex(crypto.getRandomValues(new Uint8Array(32)));
   const accessHash = await hash(accessKey);
-  const lookup = await phoneLookup(phone, env);
-  const recent = await env.DB.prepare("SELECT id FROM mamanyar_payment_requests WHERE phone_lookup = ? AND status = 'pending' AND created_at > ? LIMIT 1")
-    .bind(lookup, new Date(Date.now() - 60000).toISOString()).first();
-  if (recent) return json({ error: "یک درخواست با همین شماره در حال بررسی است؛ کمی بعد دوباره تلاش کنید." }, 429);
+  const lookup = id;
   const now = new Date().toISOString();
   const meta = items.map(x => ({ id: x.id, title: x.title, price: x.price, days: x.days, accessType: x.accessType || "timed", grants: x.grants }));
   const [payerEnc, phoneEnc, trackingEnc] = await Promise.all([
-    encryptPii(payer, env), encryptPii(phone, env), encryptPii(tracking, env)
+    encryptPii(payer, env), encryptPii("", env), encryptPii(tracking, env)
   ]);
   await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at,phone_lookup,privacy_consent_at) VALUES (?,?,?,?,?,?,'pending',?,?,?,?)")
     .bind(id, payerEnc, phoneEnc, trackingEnc, JSON.stringify(meta), amount, accessHash, now, lookup, now).run();
@@ -142,7 +138,6 @@ async function submit(request, env) {
     "🧾 درخواست پرداخت جدید مامان‌یار",
     `شناسه: ${id}`,
     `نام پرداخت‌کننده: ${esc(payer)}`,
-    `شماره تماس: ${esc(phone)}`,
     tracking ? `شماره پیگیری: ${esc(tracking)}` : "شماره پیگیری: ثبت نشده",
     `بسته: ${meta.map(x => esc(x.title)).join("، ")}`,
     `مبلغ: ${amount.toLocaleString("fa-IR")} تومان`,
