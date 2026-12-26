@@ -136,7 +136,7 @@ async function submit(request, env) {
   const [payerEnc, phoneEnc, trackingEnc] = await Promise.all([
     encryptPii(payer, env), encryptPii(phone, env), encryptPii(tracking, env)
   ]);
-  await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at,phone_lookup,privacy_consent_at) VALUES (?,?,?,?,?,?,'pending',?,?,?,?,?)")
+  await env.DB.prepare("INSERT INTO mamanyar_payment_requests (id,payer_name,phone,tracking_number,items_json,amount,status,access_hash,created_at,phone_lookup,privacy_consent_at) VALUES (?,?,?,?,?,?,'pending',?,?,?,?)")
     .bind(id, payerEnc, phoneEnc, trackingEnc, JSON.stringify(meta), amount, accessHash, now, lookup, now).run();
   const message = [
     "🧾 درخواست پرداخت جدید مامان‌یار",
