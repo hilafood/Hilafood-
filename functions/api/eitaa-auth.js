@@ -96,7 +96,24 @@ export async function onRequest({ request, env }) {
     const body = await request.json();
     const verified = await verifyInitData(body?.initData, env.EITAA_TOKEN);
     if (!verified) return json({ ok: false, error: "اطلاعات ورود ایتا معتبر نیست یا زمان آن گذشته است." }, 401, allowedOrigin);
-    return json({ ok: true, authenticated: true, user: verified.user, authDate: verified.auth_date }, 200, allowedOrigin);
+    if (!verified.user?.id || !env.DB) return json({ ok: false, error: "شناسه کاربر یا پایگاه داده احراز هویت در دسترس نیست." }, 503, allowedOrigin);
+
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS mamanyar_eitaa_welcome (user_id TEXT PRIMARY KEY, welcomed_at TEXT NOT NULL)").run();
+    const existing = await env.DB.prepare("SELECT user_id FROM mamanyar_eitaa_welcome WHERE user_id = ?").bind(verified.user.id).first();
+    let welcomeSent = false;
+    if (body?.sendWelcome === true && !existing) {
+      if (body?.writeAccessGranted !== true) return json({ ok: false, error: "مجوز ارسال پیام ایتا تأیید نشده است." }, 403, allowedOrigin);
+      const base = `https://eitaayar.ir/api/${encodeURIComponent(env.EITAA_TOKEN)}`;
+      const form = new FormData();
+      form.set("chat_id", verified.user.id);
+      form.set("text", "سلام و خوش آمدید به مامان‌یار 🌷\nاز همراهی شما سپاسگزاریم. امیدواریم این برنامک در مسیر مراقبت و رشد کودک همراه مطمئنی برای شما باشد.");
+      const messageResponse = await fetch(base + "/sendMessage", { method: "POST", body: form });
+      const messageResult = await messageResponse.json().catch(() => ({}));
+      if (!messageResponse.ok || messageResult.ok !== true) return json({ ok: true, authenticated: true, user: verified.user, authDate: verified.auth_date, welcomeNeeded: true, welcomeSent: false }, 200, allowedOrigin);
+      await env.DB.prepare("INSERT OR IGNORE INTO mamanyar_eitaa_welcome (user_id, welcomed_at) VALUES (?, ?)").bind(verified.user.id, new Date().toISOString()).run();
+      welcomeSent = true;
+    }
+    return json({ ok: true, authenticated: true, user: verified.user, authDate: verified.auth_date, welcomeNeeded: !existing && !welcomeSent, welcomeSent }, 200, allowedOrigin);
   } catch {
     return json({ ok: false, error: "بررسی ورود ایتا انجام نشد." }, 400, allowedOrigin);
   }
